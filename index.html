@@ -42,6 +42,7 @@
   .btn-red    { background: linear-gradient(180deg, #ef5350, #d32f2f); }
   .btn-blue   { background: linear-gradient(180deg, #42a5f5, #1976d2); }
   .btn-green  { background: linear-gradient(180deg, #66bb6a, #388e3c); }
+  .btn-purple { background: linear-gradient(180deg, #ab47bc, #7b1fa2); }
   .adult-entry {
     margin: 18px auto 4px; background: none; border: none; color: #a1887f; font-size: 13px;
     font-family: inherit; padding: 10px 20px; border-radius: 12px;
@@ -99,6 +100,35 @@
     font-size: 90px; color: rgba(67,160,71,.9); text-shadow: 0 0 10px #fff;
   }
   .quiz-choice.correct .maru { display: flex; }
+
+  /* ===== なんだいあるかな ===== */
+  .count-hint { text-align: center; font-size: 16px; font-weight: bold; color: #6d4c41; margin: 2px 0 8px; }
+  .count-grid {
+    flex: 1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-content: center;
+    max-width: 440px; width: 100%; margin: 0 auto;
+  }
+  .count-car {
+    position: relative; width: 21%; min-width: 68px; max-width: 96px; aspect-ratio: 1;
+    border: 4px solid #fff; border-radius: 18px; background: #fff; padding: 0;
+    box-shadow: 0 4px 10px rgba(0,0,0,.13); cursor: pointer;
+  }
+  .count-car img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+  .count-car.counted { border-color: #ffb300; }
+  .count-car .badge {
+    position: absolute; top: -10px; right: -10px; width: 32px; height: 32px; border-radius: 50%;
+    background: #d32f2f; color: #fff; font-weight: bold; font-size: 18px;
+    display: none; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,.3);
+  }
+  .count-car.counted .badge { display: flex; animation: pop .3s; }
+  .count-answers { display: flex; gap: 14px; justify-content: center; padding: 12px 0 4px; }
+  .num-btn {
+    width: 84px; height: 84px; border: none; border-radius: 22px; background: #fff; color: #4e342e;
+    font-size: 40px; font-weight: bold; font-family: inherit;
+    box-shadow: 0 5px 0 rgba(0,0,0,.13); cursor: pointer; transition: transform .08s;
+  }
+  .num-btn:active { transform: translateY(3px); }
+  .num-btn.correct { background: #43a047; color: #fff; animation: pop .5s; }
+  .num-btn.wrong { animation: shake .45s; opacity: .45; }
 
   /* ===== ガレージ ===== */
   .garage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; padding-bottom: 20px; }
@@ -183,6 +213,7 @@
   <div class="menu">
     <button class="big-btn btn-red" onclick="startFlash()"><span class="emoji">📸</span>これ だあれ？</button>
     <button class="big-btn btn-blue" onclick="startQuiz()"><span class="emoji">👆</span>さがして タッチ！</button>
+    <button class="big-btn btn-purple" onclick="startCount()"><span class="emoji">🔢</span>なんだい あるかな？</button>
     <button class="big-btn btn-green" onclick="showGarage()"><span class="emoji">🔧</span>ガレージ</button>
   </div>
   <button class="adult-entry" id="adult-entry">🔒 おとなのかたへ（3びょう ながおし）</button>
@@ -212,6 +243,18 @@
   </div>
   <div class="quiz-question">「<span class="qname" id="quiz-target-name"></span>」は<br>どれかな？</div>
   <div class="quiz-grid" id="quiz-grid"></div>
+</div>
+
+<!-- ============ なんだいあるかな（かぞえクイズ） ============ -->
+<div class="screen" id="scr-count">
+  <div class="top-row">
+    <button class="back-btn" onclick="goHome()">← もどる</button>
+    <div class="mode-label">なんだい あるかな？</div>
+    <button class="speak-again" onclick="countSpeakQ()">🔊</button>
+  </div>
+  <div class="count-hint">くるまを タッチして かぞえてみよう！</div>
+  <div class="count-grid" id="count-grid"></div>
+  <div class="count-answers" id="count-answers"></div>
 </div>
 
 <!-- ============ ガレージ ============ -->
@@ -419,12 +462,12 @@ function showPraise(text) {
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 1400);
 }
-function celebrate() {
+function celebrate(sayText) {
   const p = PRAISES[Math.floor(Math.random() * PRAISES.length)];
   playFanfare();
   confetti();
   showPraise(p);
-  speak(p);
+  speak(sayText || p);
   stars++;
   localStorage.setItem('carsQuizStars', String(stars));
   document.getElementById('star-count').textContent = stars;
@@ -529,6 +572,71 @@ function quizAnswer(btn, car) {
     playWrong();
     btn.classList.add('wrong');
     speak('ざんねん！もういちど！');
+  }
+}
+
+/* ================= なんだいあるかな（かぞえクイズ） ================= */
+let countN = 0, countTapped = 0, countLock = false;
+function startCount() {
+  if (needCars(1, 'まだ くるまが とうろくされていません。\n「おとなのかたへ」から、おもちゃの写真を登録してください。')) return;
+  show('scr-count');
+  countNext();
+}
+function countNext() {
+  countLock = false;
+  countTapped = 0;
+  countN = 1 + Math.floor(Math.random() * 10);
+
+  const grid = document.getElementById('count-grid');
+  grid.innerHTML = '';
+  for (let i = 0; i < countN; i++) {
+    const c = cars[Math.floor(Math.random() * cars.length)];
+    const b = document.createElement('button');
+    b.className = 'count-car';
+    b.innerHTML = '<img alt="くるま"><div class="badge"></div>';
+    b.querySelector('img').src = c.img;
+    b.onclick = () => {
+      if (countLock || b.classList.contains('counted')) return;
+      countTapped++;
+      b.classList.add('counted');
+      b.querySelector('.badge').textContent = countTapped;
+      playTap();
+      speak(String(countTapped));
+    };
+    grid.appendChild(b);
+  }
+
+  // 答えの選択肢: 正解 + 近い数字2つ（1〜10の範囲）
+  const opts = [countN];
+  const pool = shuffle([countN - 1, countN + 1, countN - 2, countN + 2, countN - 3, countN + 3]
+    .filter(n => n >= 1 && n <= 10));
+  for (const n of pool) {
+    if (opts.length >= 3) break;
+    if (!opts.includes(n)) opts.push(n);
+  }
+  const ans = document.getElementById('count-answers');
+  ans.innerHTML = '';
+  shuffle(opts).forEach(n => {
+    const b = document.createElement('button');
+    b.className = 'num-btn';
+    b.textContent = n;
+    b.onclick = () => countAnswer(b, n);
+    ans.appendChild(b);
+  });
+  countSpeakQ();
+}
+function countSpeakQ() { speak('くるまは、なんだい あるかな？'); }
+function countAnswer(btn, n) {
+  if (countLock) return;
+  if (n === countN) {
+    countLock = true;
+    btn.classList.add('correct');
+    celebrate('せいかい！ ' + countN + 'だい！');
+    setTimeout(countNext, 2300);
+  } else {
+    playWrong();
+    btn.classList.add('wrong');
+    speak('もういちど かぞえてみよう！');
   }
 }
 
