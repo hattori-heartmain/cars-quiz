@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#e53935">
+<title>カーズ なまえあてクイズ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body {
+    font-family: 'Hiragino Maru Gothic ProN', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+    background: linear-gradient(180deg, #ffecb3 0%, #ffe082 100%);
+    color: #4e342e;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .screen { display: none; min-height: 100dvh; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
+  .screen.active { display: flex; }
+
+  /* ===== ホーム ===== */
+  .app-title {
+    text-align: center; font-size: 26px; font-weight: bold; color: #c62828;
+    text-shadow: 0 2px 0 #fff; margin: 8px 0 2px;
+  }
+  .app-sub { text-align: center; font-size: 13px; color: #8d6e63; margin-bottom: 10px; }
+  .star-bar {
+    display: flex; justify-content: center; align-items: center; gap: 6px;
+    background: #fff; border-radius: 999px; padding: 8px 20px; margin: 0 auto 14px;
+    width: fit-content; box-shadow: 0 3px 0 rgba(0,0,0,.08); font-size: 20px; font-weight: bold; color: #f57f17;
+  }
+  .menu { display: flex; flex-direction: column; gap: 14px; flex: 1; justify-content: center; max-width: 420px; width: 100%; margin: 0 auto; }
+  .big-btn {
+    border: none; border-radius: 24px; padding: 22px 16px; font-size: 24px; font-weight: bold;
+    font-family: inherit; color: #fff; display: flex; align-items: center; justify-content: center; gap: 12px;
+    box-shadow: 0 6px 0 rgba(0,0,0,.18); cursor: pointer; transition: transform .08s;
+  }
+  .big-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.18); }
+  .big-btn .emoji { font-size: 32px; }
+  .btn-red    { background: linear-gradient(180deg, #ef5350, #d32f2f); }
+  .btn-blue   { background: linear-gradient(180deg, #42a5f5, #1976d2); }
+  .btn-green  { background: linear-gradient(180deg, #66bb6a, #388e3c); }
+  .adult-entry {
+    margin: 18px auto 4px; background: none; border: none; color: #a1887f; font-size: 13px;
+    font-family: inherit; padding: 10px 20px; border-radius: 12px;
+  }
+  .adult-entry.holding { background: rgba(255,255,255,.7); }
+
+  /* ===== 共通ヘッダー ===== */
+  .top-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .back-btn {
+    border: none; background: #fff; color: #6d4c41; font-size: 18px; font-weight: bold; font-family: inherit;
+    border-radius: 999px; padding: 10px 18px; box-shadow: 0 3px 0 rgba(0,0,0,.1); cursor: pointer;
+  }
+  .mode-label { font-size: 18px; font-weight: bold; color: #6d4c41; }
+  .speak-again {
+    border: none; background: #fff; font-size: 22px; border-radius: 999px; width: 48px; height: 48px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.1); cursor: pointer;
+  }
+
+  /* ===== これだあれ（フラッシュカード） ===== */
+  .flash-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  .flash-card {
+    width: min(88vw, 400px); aspect-ratio: 1; border-radius: 28px; overflow: hidden; background: #fff;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); border: 6px solid #fff; cursor: pointer; position: relative;
+  }
+  .flash-card img { width: 100%; height: 100%; object-fit: contain; display: block; background: #fff; }
+  .flash-hint { font-size: 18px; color: #6d4c41; font-weight: bold; }
+  .flash-name {
+    min-height: 64px; font-size: 30px; font-weight: bold; color: #c62828; text-align: center;
+    display: flex; align-items: center; justify-content: center; padding: 0 10px; line-height: 1.25;
+  }
+  .next-btn {
+    border: none; border-radius: 20px; padding: 16px 40px; font-size: 22px; font-weight: bold; font-family: inherit;
+    color: #fff; background: linear-gradient(180deg, #ffa726, #f57c00); box-shadow: 0 5px 0 rgba(0,0,0,.15); cursor: pointer;
+  }
+  .next-btn:disabled { opacity: .35; }
+
+  /* ===== さがしてタッチ（クイズ） ===== */
+  .quiz-question {
+    text-align: center; font-size: 22px; font-weight: bold; color: #4e342e; margin: 4px 0 12px; line-height: 1.4;
+  }
+  .quiz-question .qname { color: #c62828; font-size: 26px; }
+  .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; align-content: center; max-width: 440px; width: 100%; margin: 0 auto; }
+  .quiz-grid.two { grid-template-columns: 1fr; max-width: 300px; }
+  .quiz-choice {
+    border: 5px solid #fff; border-radius: 22px; overflow: hidden; background: #fff; padding: 0;
+    aspect-ratio: 1; box-shadow: 0 5px 14px rgba(0,0,0,.15); cursor: pointer; position: relative;
+  }
+  .quiz-choice img { width: 100%; height: 100%; object-fit: contain; display: block; background: #fff; pointer-events: none; }
+  .quiz-choice.correct { border-color: #43a047; animation: pop .5s; }
+  .quiz-choice.wrong { animation: shake .45s; opacity: .45; }
+  @keyframes pop { 0%{transform:scale(1)} 40%{transform:scale(1.12)} 100%{transform:scale(1)} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-10px)} 40%,80%{transform:translateX(10px)} }
+  .quiz-choice .maru {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    font-size: 90px; color: rgba(67,160,71,.9); text-shadow: 0 0 10px #fff;
+  }
+  .quiz-choice.correct .maru { display: flex; }
+
+  /* ===== ガレージ ===== */
+  .garage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; padding-bottom: 20px; }
+  .garage-card { border: none; background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,.12); cursor: pointer; padding: 0; }
+  .garage-card img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; background: #fff; }
+  .garage-card .gname { font-size: 12px; font-weight: bold; color: #5d4037; padding: 6px 4px; text-align: center; line-height: 1.3; }
+
+  /* ===== 空のとき ===== */
+  .empty-note {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    text-align: center; color: #6d4c41; font-size: 17px; line-height: 1.8; padding: 20px;
+  }
+  .empty-note .big { font-size: 48px; }
+
+  /* ===== おとなメニュー ===== */
+  .adult-body { max-width: 480px; width: 100%; margin: 0 auto; padding-bottom: 30px; }
+  .section-title { font-size: 16px; font-weight: bold; color: #6d4c41; margin: 18px 0 8px; }
+  .photo-pick {
+    display: flex; gap: 10px;
+  }
+  .photo-pick label {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; background: #fff;
+    border-radius: 16px; padding: 16px 8px; font-size: 14px; font-weight: bold; color: #5d4037;
+    box-shadow: 0 3px 0 rgba(0,0,0,.08); cursor: pointer;
+  }
+  .photo-pick label span.ic { font-size: 30px; }
+  .photo-pick input { display: none; }
+  .preview-box { margin-top: 12px; display: none; text-align: center; }
+  .preview-box img { width: 160px; height: 160px; object-fit: contain; background: #fff; border-radius: 16px; border: 4px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,.15); }
+  .name-input {
+    width: 100%; font-size: 18px; font-family: inherit; padding: 14px; border-radius: 14px;
+    border: 2px solid #d7ccc8; margin-top: 6px; background: #fff;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; max-height: 180px; overflow-y: auto; padding-bottom: 4px; }
+  .chip {
+    border: none; background: #fff; color: #5d4037; font-size: 14px; font-family: inherit; font-weight: bold;
+    border-radius: 999px; padding: 9px 14px; box-shadow: 0 2px 0 rgba(0,0,0,.08); cursor: pointer;
+  }
+  .chip.sel { background: #d32f2f; color: #fff; }
+  .save-btn {
+    width: 100%; margin-top: 16px; border: none; border-radius: 18px; padding: 18px; font-size: 20px;
+    font-weight: bold; font-family: inherit; color: #fff; background: linear-gradient(180deg, #66bb6a, #388e3c);
+    box-shadow: 0 5px 0 rgba(0,0,0,.15); cursor: pointer;
+  }
+  .save-btn:disabled { opacity: .4; }
+  .car-list { display: flex; flex-direction: column; gap: 8px; }
+  .car-row { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 8px; box-shadow: 0 2px 0 rgba(0,0,0,.06); }
+  .car-row img { width: 54px; height: 54px; object-fit: contain; background: #fff; border-radius: 10px; }
+  .car-row .rname { flex: 1; font-size: 15px; font-weight: bold; color: #4e342e; }
+  .del-btn { border: none; background: #ffebee; color: #c62828; font-size: 13px; font-weight: bold; font-family: inherit; border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+  .tool-row { display: flex; gap: 10px; margin-top: 8px; }
+  .tool-btn {
+    flex: 1; border: none; background: #fff; color: #5d4037; font-size: 14px; font-weight: bold; font-family: inherit;
+    border-radius: 12px; padding: 12px; box-shadow: 0 2px 0 rgba(0,0,0,.08); cursor: pointer;
+  }
+  .tool-btn.sel { background: #d32f2f; color: #fff; }
+  .note { font-size: 12px; color: #8d6e63; line-height: 1.7; margin-top: 14px; }
+
+  /* ===== 紙吹雪 ===== */
+  .confetti { position: fixed; top: -20px; border-radius: 3px; pointer-events: none; z-index: 999; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  /* ===== ほめオーバーレイ ===== */
+  #praise {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column;
+    gap: 8px; pointer-events: none; z-index: 1000;
+  }
+  #praise.show { display: flex; }
+  #praise .ptext {
+    font-size: 44px; font-weight: bold; color: #fff; background: rgba(211,47,47,.92);
+    padding: 18px 36px; border-radius: 999px; box-shadow: 0 8px 30px rgba(0,0,0,.3); animation: pop .5s;
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ ホーム ============ -->
+<div class="screen active" id="scr-home">
+  <div class="app-title">🏎️ なまえあて レース</div>
+  <div class="app-sub">だいすきな くるまの なまえ、いえるかな？</div>
+  <div class="star-bar">⭐ <span id="star-count">0</span></div>
+  <div class="menu">
+    <button class="big-btn btn-red" onclick="startFlash()"><span class="emoji">📸</span>これ だあれ？</button>
+    <button class="big-btn btn-blue" onclick="startQuiz()"><span class="emoji">👆</span>さがして タッチ！</button>
+    <button class="big-btn btn-green" onclick="showGarage()"><span class="emoji">🔧</span>ガレージ</button>
+  </div>
+  <button class="adult-entry" id="adult-entry">🔒 おとなのかたへ（3びょう ながおし）</button>
+</div>
+
+<!-- ============ これだあれ ============ -->
+<div class="screen" id="scr-flash">
+  <div class="top-row">
+    <button class="back-btn" onclick="goHome()">← もどる</button>
+    <div class="mode-label">これ だあれ？</div>
+    <button class="speak-again" onclick="flashSpeakQ()">🔊</button>
+  </div>
+  <div class="flash-wrap">
+    <div class="flash-card" id="flash-card" onclick="flashReveal()"><img id="flash-img" alt="くるまのしゃしん"></div>
+    <div class="flash-hint" id="flash-hint">タップして こたえを みてみよう！</div>
+    <div class="flash-name" id="flash-name"></div>
+    <button class="next-btn" id="flash-next" onclick="flashNext()" disabled>つぎへ ➡</button>
+  </div>
+</div>
+
+<!-- ============ さがしてタッチ ============ -->
+<div class="screen" id="scr-quiz">
+  <div class="top-row">
+    <button class="back-btn" onclick="goHome()">← もどる</button>
+    <div class="mode-label">さがして タッチ！</div>
+    <button class="speak-again" onclick="quizSpeakQ()">🔊</button>
+  </div>
+  <div class="quiz-question">「<span class="qname" id="quiz-target-name"></span>」は<br>どれかな？</div>
+  <div class="quiz-grid" id="quiz-grid"></div>
+</div>
+
+<!-- ============ ガレージ ============ -->
+<div class="screen" id="scr-garage">
+  <div class="top-row">
+    <button class="back-btn" onclick="goHome()">← もどる</button>
+    <div class="mode-label">🔧 ガレージ</div>
+    <div style="width:48px"></div>
+  </div>
+  <div class="garage-grid" id="garage-grid"></div>
+</div>
+
+<!-- ============ おとなメニュー ============ -->
+<div class="screen" id="scr-adult">
+  <div class="top-row">
+    <button class="back-btn" onclick="goHome()">← もどる</button>
+    <div class="mode-label">🔒 おとなメニュー</div>
+    <div style="width:48px"></div>
+  </div>
+  <div class="adult-body">
+    <div class="section-title">1. くるまの しゃしんを えらぶ</div>
+    <div class="photo-pick">
+      <label><span class="ic">📷</span>カメラで さつえい<input type="file" accept="image/*" capture="environment" id="file-camera"></label>
+      <label><span class="ic">🖼️</span>アルバムから えらぶ<input type="file" accept="image/*" id="file-album"></label>
+    </div>
+    <div class="preview-box" id="preview-box"><img id="preview-img" alt="プレビュー"></div>
+
+    <div class="section-title">2. なまえを つける</div>
+    <input class="name-input" id="name-input" placeholder="なまえを にゅうりょく" autocomplete="off">
+    <div class="chips" id="name-chips"></div>
+
+    <button class="save-btn" id="save-btn" onclick="saveCar()" disabled>✅ とうろくする</button>
+
+    <div class="section-title">とうろくずみ（<span id="car-count">0</span>だい）</div>
+    <div class="car-list" id="car-list"></div>
+
+    <div class="section-title">よみあげの こえ</div>
+    <select class="name-input" id="voice-select"></select>
+    <div class="tool-row">
+      <button class="tool-btn" id="rate-slow" onclick="setRate(0.65)">🐢 とてもゆっくり</button>
+      <button class="tool-btn" id="rate-mid" onclick="setRate(0.8)">🚙 ゆっくり</button>
+      <button class="tool-btn" id="rate-fast" onclick="setRate(1.0)">🏎️ ふつう</button>
+    </div>
+    <div class="tool-row">
+      <button class="tool-btn" onclick="testVoice()">🔊 ためしに きく</button>
+    </div>
+
+    <div class="section-title">バックアップ</div>
+    <div class="tool-row">
+      <button class="tool-btn" onclick="exportData()">📤 かきだし</button>
+      <button class="tool-btn" onclick="document.getElementById('import-file').click()">📥 よみこみ</button>
+      <input type="file" accept=".json,application/json" id="import-file" style="display:none">
+    </div>
+    <div class="note">
+      ※ 写真はこの端末の中だけに保存されます（インターネットには送られません）。<br>
+      ※ おうちのおもちゃや絵本を撮影して登録してください。同じキャラクターでも「ファビュラス・マックイーン」など別の名前で複数登録できます。<br>
+      ※ 機種変更のときは「かきだし」でファイルを保存し、新しい端末で「よみこみ」してください。<br>
+      ※ もっと自然な声にしたいときは、iPhoneの「設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 日本語」で高品質の声（Kyoko（拡張）など）をダウンロードすると、上の「よみあげの こえ」で選べるようになります。
+    </div>
+  </div>
+</div>
+
+<!-- ほめことば -->
+<div id="praise"><div class="ptext" id="praise-text">せいかい！</div></div>
+
+<script>
+/* ================= データ（IndexedDB） ================= */
+let db = null;
+let cars = [];           // {id, name, img}
+let stars = parseInt(localStorage.getItem('carsQuizStars') || '0', 10);
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('carsQuizDB', 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('cars')) d.createObjectStore('cars', { keyPath: 'id', autoIncrement: true });
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(); };
+    req.onerror = () => reject(req.error);
+  });
+}
+function loadCars() {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('cars').objectStore('cars').getAll();
+    req.onsuccess = () => { cars = req.result || []; resolve(); };
+    req.onerror = () => reject(req.error);
+  });
+}
+function addCar(car) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('cars', 'readwrite').objectStore('cars').add(car);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function deleteCar(id) {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction('cars', 'readwrite').objectStore('cars').delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/* ================= 音声よみあげ ================= */
+let jpVoices = [];
+let voiceName = localStorage.getItem('carsQuizVoice') || '';
+let speechRate = parseFloat(localStorage.getItem('carsQuizRate') || '0.8');
+
+function refreshVoices() {
+  jpVoices = speechSynthesis.getVoices().filter(v => (v.lang || '').replace('_', '-').toLowerCase().startsWith('ja'));
+  const sel = document.getElementById('voice-select');
+  if (!sel) return;
+  sel.innerHTML = '';
+  if (!jpVoices.length) {
+    const o = document.createElement('option');
+    o.textContent = '（この端末の標準の声を使います）';
+    sel.appendChild(o);
+    return;
+  }
+  jpVoices.forEach(v => {
+    const o = document.createElement('option');
+    o.value = v.name;
+    o.textContent = v.name + (/enhanced|premium|拡張/i.test(v.name) ? '（高音質）' : '');
+    sel.appendChild(o);
+  });
+  const cur = currentVoice();
+  if (cur) sel.value = cur.name;
+}
+function currentVoice() {
+  return jpVoices.find(v => v.name === voiceName)
+      || jpVoices.find(v => /enhanced|premium|拡張/i.test(v.name))
+      || jpVoices.find(v => /kyoko|きょうこ|google/i.test(v.name))
+      || jpVoices[0] || null;
+}
+function speak(text) {
+  try {
+    speechSynthesis.cancel();
+    // 「・」を読点にして、名前の区切りで少し間を置かせる
+    const u = new SpeechSynthesisUtterance(String(text).replace(/・/g, '、'));
+    u.lang = 'ja-JP';
+    const v = currentVoice();
+    if (v) u.voice = v;
+    u.rate = speechRate;
+    u.pitch = 1.0;
+    speechSynthesis.speak(u);
+  } catch (e) { /* 読み上げ非対応でも動作は継続 */ }
+}
+function setRate(r) {
+  speechRate = r;
+  localStorage.setItem('carsQuizRate', String(r));
+  markRate();
+}
+function markRate() {
+  [['rate-slow', 0.65], ['rate-mid', 0.8], ['rate-fast', 1.0]].forEach(([id, r]) => {
+    document.getElementById(id).classList.toggle('sel', Math.abs(speechRate - r) < 0.01);
+  });
+}
+function testVoice() { speak('こんにちは！ ライトニング・マックイーンだよ。よろしくね！'); }
+
+/* ================= 効果音（WebAudio） ================= */
+let audioCtx = null;
+function ac() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function tone(freq, start, dur, type = 'square', vol = 0.18) {
+  const ctx = ac();
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, ctx.currentTime + start);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur);
+}
+function playFanfare() {
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.25, 'square', 0.15));
+  tone(1319, 0.5, 0.4, 'square', 0.15);
+}
+function playTap() { tone(880, 0, 0.08, 'sine', 0.12); }
+function playWrong() { tone(196, 0, 0.25, 'triangle', 0.15); tone(165, 0.18, 0.3, 'triangle', 0.15); }
+
+/* ================= 紙吹雪 & ほめことば ================= */
+const PRAISES = ['せいかい！', 'すごい！', 'やったね！', 'かっこいい！', 'はやい！', 'チャンピオン！'];
+function confetti() {
+  const colors = ['#e53935', '#fdd835', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa'];
+  for (let i = 0; i < 45; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.width = (6 + Math.random() * 8) + 'px';
+    p.style.height = (8 + Math.random() * 10) + 'px';
+    p.style.background = colors[i % colors.length];
+    p.style.animationDuration = (1.2 + Math.random() * 1.2) + 's';
+    p.style.animationDelay = (Math.random() * 0.3) + 's';
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 3000);
+  }
+}
+function showPraise(text) {
+  const el = document.getElementById('praise');
+  document.getElementById('praise-text').textContent = text;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1400);
+}
+function celebrate() {
+  const p = PRAISES[Math.floor(Math.random() * PRAISES.length)];
+  playFanfare();
+  confetti();
+  showPraise(p);
+  speak(p);
+  stars++;
+  localStorage.setItem('carsQuizStars', String(stars));
+  document.getElementById('star-count').textContent = stars;
+}
+
+/* ================= 画面切替 ================= */
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+function goHome() { speechSynthesis.cancel(); show('scr-home'); }
+
+function needCars(min, msg) {
+  if (cars.length >= min) return false;
+  alert(msg);
+  return true;
+}
+
+/* ================= これだあれ（フラッシュカード） ================= */
+let flashOrder = [], flashIdx = 0, flashCur = null;
+function shuffle(a) {
+  const b = a.slice();
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+function startFlash() {
+  if (needCars(1, 'まだ くるまが とうろくされていません。\n「おとなのかたへ」から、おもちゃの写真を登録してください。')) return;
+  flashOrder = shuffle(cars);
+  flashIdx = 0;
+  show('scr-flash');
+  flashShow();
+}
+function flashShow() {
+  if (flashIdx >= flashOrder.length) flashOrder = shuffle(cars), flashIdx = 0;
+  flashCur = flashOrder[flashIdx];
+  document.getElementById('flash-img').src = flashCur.img;
+  document.getElementById('flash-name').textContent = '';
+  document.getElementById('flash-hint').style.visibility = 'visible';
+  document.getElementById('flash-next').disabled = true;
+  flashSpeakQ();
+}
+function flashSpeakQ() { speak('これは だれかな？'); }
+function flashReveal() {
+  if (!flashCur || document.getElementById('flash-name').textContent) return;
+  playTap();
+  document.getElementById('flash-name').textContent = flashCur.name;
+  document.getElementById('flash-hint').style.visibility = 'hidden';
+  document.getElementById('flash-next').disabled = false;
+  speak(flashCur.name + '！');
+}
+function flashNext() { flashIdx++; flashShow(); }
+
+/* ================= さがしてタッチ（クイズ） ================= */
+let quizTarget = null, quizLock = false;
+function startQuiz() {
+  const uniqueNames = new Set(cars.map(c => c.name));
+  if (cars.length < 2 || uniqueNames.size < 2) {
+    alert('このあそびには、なまえのちがう くるまが 2だい いじょう ひつようです。\n「おとなのかたへ」から登録してください。');
+    return;
+  }
+  show('scr-quiz');
+  quizNext();
+}
+function quizNext() {
+  quizLock = false;
+  quizTarget = cars[Math.floor(Math.random() * cars.length)];
+  // 正解と同名を除いた候補から、名前が重複しないように誤答を選ぶ
+  const seen = new Set([quizTarget.name]);
+  const others = shuffle(cars).filter(c => {
+    if (seen.has(c.name)) return false;
+    seen.add(c.name);
+    return true;
+  }).slice(0, 3);
+  const choices = shuffle([quizTarget, ...others]);
+  const grid = document.getElementById('quiz-grid');
+  grid.className = 'quiz-grid' + (choices.length === 2 ? ' two' : '');
+  grid.innerHTML = '';
+  choices.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'quiz-choice';
+    b.innerHTML = '<img alt="くるま"><div class="maru">⭕</div>';
+    b.querySelector('img').src = c.img;
+    b.onclick = () => quizAnswer(b, c);
+    grid.appendChild(b);
+  });
+  document.getElementById('quiz-target-name').textContent = quizTarget.name;
+  quizSpeakQ();
+}
+function quizSpeakQ() { if (quizTarget) speak(quizTarget.name + 'は、どれかな？'); }
+function quizAnswer(btn, car) {
+  if (quizLock) return;
+  if (car.id === quizTarget.id || car.name === quizTarget.name) {
+    quizLock = true;
+    btn.classList.add('correct');
+    celebrate();
+    setTimeout(quizNext, 2200);
+  } else {
+    playWrong();
+    btn.classList.add('wrong');
+    speak('ざんねん！もういちど！');
+  }
+}
+
+/* ================= ガレージ ================= */
+function showGarage() {
+  if (needCars(1, 'まだ くるまが とうろくされていません。\n「おとなのかたへ」から、おもちゃの写真を登録してください。')) return;
+  const grid = document.getElementById('garage-grid');
+  grid.innerHTML = '';
+  cars.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'garage-card';
+    const img = document.createElement('img');
+    img.src = c.img; img.alt = c.name;
+    const nm = document.createElement('div');
+    nm.className = 'gname'; nm.textContent = c.name;
+    b.append(img, nm);
+    b.onclick = () => { playTap(); speak(c.name); };
+    grid.appendChild(b);
+  });
+  show('scr-garage');
+}
+
+/* ================= おとなメニュー ================= */
+const PRESET_NAMES = [
+  'ライトニング・マックイーン', 'ファビュラス・マックイーン', 'ダートトラック・マックイーン',
+  'ラスティーズ・マックイーン', 'クルージング・マックイーン',
+  'メーター', 'レスキューメーター', 'サリー', 'ドック・ハドソン',
+  'クルーズ・ラミレス', 'ジャクソン・ストーム', 'キング', 'チック・ヒックス',
+  'ルイージ', 'グイド', 'ラモーン', 'フロー', 'フィルモア', 'サージ', 'シェリフ', 'リジー', 'レッド',
+  'マック', 'フランチェスコ・ベルヌーイ', 'フィン・マックミサイル', 'ホリー・シフトウェル',
+  'プロフェッサーZ', 'グレム', 'エーサー', 'カルラ・ヴェローゾ',
+  'スモーキー', 'スターリング', 'ミス・フリッター'
+];
+
+let pendingImg = null;
+let holdTimer = null;
+
+function initAdultUI() {
+  const chips = document.getElementById('name-chips');
+  PRESET_NAMES.forEach(n => {
+    const c = document.createElement('button');
+    c.className = 'chip';
+    c.textContent = n;
+    c.onclick = () => {
+      document.getElementById('name-input').value = n;
+      chips.querySelectorAll('.chip').forEach(x => x.classList.remove('sel'));
+      c.classList.add('sel');
+      updateSaveBtn();
+    };
+    chips.appendChild(c);
+  });
+  document.getElementById('name-input').addEventListener('input', updateSaveBtn);
+  ['file-camera', 'file-album'].forEach(id => {
+    document.getElementById(id).addEventListener('change', e => {
+      if (e.target.files && e.target.files[0]) handlePhoto(e.target.files[0]);
+      e.target.value = '';
+    });
+  });
+  document.getElementById('import-file').addEventListener('change', importData);
+
+  document.getElementById('voice-select').addEventListener('change', e => {
+    voiceName = e.target.value;
+    localStorage.setItem('carsQuizVoice', voiceName);
+  });
+  if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = refreshVoices;
+  refreshVoices();
+  markRate();
+
+  // 3秒長押しでおとなメニューへ
+  const entry = document.getElementById('adult-entry');
+  const start = e => {
+    e.preventDefault();
+    entry.classList.add('holding');
+    holdTimer = setTimeout(() => { entry.classList.remove('holding'); openAdult(); }, 3000);
+  };
+  const cancel = () => { entry.classList.remove('holding'); clearTimeout(holdTimer); };
+  entry.addEventListener('touchstart', start, { passive: false });
+  entry.addEventListener('mousedown', start);
+  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => entry.addEventListener(ev, cancel));
+}
+
+function openAdult() {
+  renderCarList();
+  show('scr-adult');
+}
+
+function handlePhoto(file) {
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onload = () => {
+    const MAX = 700;
+    const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+    const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff';           // 透明背景のPNGが黒くならないよう白で塗る
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    pendingImg = cv.toDataURL('image/jpeg', 0.82);
+    URL.revokeObjectURL(url);
+    const box = document.getElementById('preview-box');
+    document.getElementById('preview-img').src = pendingImg;
+    box.style.display = 'block';
+    updateSaveBtn();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert('この画像は読み込めませんでした。別の写真をお試しください。'); };
+  img.src = url;
+}
+
+function updateSaveBtn() {
+  document.getElementById('save-btn').disabled = !(pendingImg && document.getElementById('name-input').value.trim());
+}
+
+async function saveCar() {
+  const name = document.getElementById('name-input').value.trim();
+  if (!pendingImg || !name) return;
+  try {
+    const id = await addCar({ name, img: pendingImg });
+    cars.push({ id, name, img: pendingImg });
+  } catch (e) {
+    alert('保存に失敗しました。端末の空き容量をご確認ください。');
+    return;
+  }
+  pendingImg = null;
+  document.getElementById('preview-box').style.display = 'none';
+  document.getElementById('name-input').value = '';
+  document.querySelectorAll('#name-chips .chip').forEach(x => x.classList.remove('sel'));
+  updateSaveBtn();
+  renderCarList();
+  playFanfare();
+}
+
+function renderCarList() {
+  document.getElementById('car-count').textContent = cars.length;
+  const list = document.getElementById('car-list');
+  list.innerHTML = '';
+  cars.slice().reverse().forEach(c => {
+    const row = document.createElement('div');
+    row.className = 'car-row';
+    const img = document.createElement('img');
+    img.src = c.img; img.alt = c.name;
+    const nm = document.createElement('div');
+    nm.className = 'rname'; nm.textContent = c.name;
+    const del = document.createElement('button');
+    del.className = 'del-btn'; del.textContent = 'さくじょ';
+    del.onclick = async () => {
+      if (!confirm('「' + c.name + '」を削除しますか？')) return;
+      await deleteCar(c.id);
+      cars = cars.filter(x => x.id !== c.id);
+      renderCarList();
+    };
+    row.append(img, nm, del);
+    list.appendChild(row);
+  });
+}
+
+/* ================= バックアップ ================= */
+function exportData() {
+  const data = JSON.stringify({ version: 1, stars, cars: cars.map(({ name, img }) => ({ name, img })) });
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cars-quiz-backup.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function importData(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.cars)) throw new Error('bad format');
+    for (const c of data.cars) {
+      if (!c.name || !c.img) continue;
+      const id = await addCar({ name: c.name, img: c.img });
+      cars.push({ id, name: c.name, img: c.img });
+    }
+    if (typeof data.stars === 'number') {
+      stars = Math.max(stars, data.stars);
+      localStorage.setItem('carsQuizStars', String(stars));
+      document.getElementById('star-count').textContent = stars;
+    }
+    renderCarList();
+    alert('よみこみが完了しました（' + data.cars.length + '件）');
+  } catch (err) {
+    alert('読み込めませんでした。「かきだし」で保存したファイルを選んでください。');
+  }
+}
+
+/* ================= 起動 ================= */
+(async function init() {
+  document.getElementById('star-count').textContent = stars;
+  initAdultUI();
+  try {
+    await openDB();
+    await loadCars();
+  } catch (e) {
+    alert('データの読み込みに失敗しました。プライベートブラウズを解除してお試しください。');
+  }
+})();
+</script>
+</body>
+</html>
